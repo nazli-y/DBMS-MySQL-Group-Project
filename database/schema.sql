@@ -1,0 +1,70 @@
+CREATE DATABASE IF NOT EXISTS campus_lending;
+
+USE campus_lending;
+
+CREATE TABLE Users (
+    UserID INT AUTO_INCREMENT PRIMARY KEY,
+    FirstName VARCHAR(50) NOT NULL,
+    LastName VARCHAR(50) NOT NULL,
+    Email VARCHAR(150) NOT NULL UNIQUE,
+    PasswordHash VARCHAR(255) NOT NULL,
+    Role ENUM('Borrower', 'Admin') NOT NULL
+        DEFAULT 'Borrower'
+);
+
+CREATE TABLE Items (
+    ItemID INT AUTO_INCREMENT PRIMARY KEY,
+    ItemName VARCHAR(100) NOT NULL,
+    Category VARCHAR(50) NOT NULL,
+    Description VARCHAR(255),
+    ItemCondition ENUM('Excellent', 'Good', 'Fair', 'Poor')
+        NOT NULL DEFAULT 'Good',
+    IsActive BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE Loans (
+    LoanID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    ItemID INT NOT NULL,
+    CheckoutDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    DueDate DATETIME NOT NULL,
+    ReturnDate DATETIME,
+
+    FOREIGN KEY (UserID) REFERENCES Users(UserID)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+
+    FOREIGN KEY (ItemID) REFERENCES Items(ItemID)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+
+    CHECK (DueDate > CheckoutDate),
+    CHECK (ReturnDate IS NULL OR ReturnDate >= CheckoutDate)
+);
+
+CREATE TABLE Reservations (
+    ReservationID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT NOT NULL,
+    ItemID INT NOT NULL,
+    ReservationDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    Status ENUM('Pending', 'Fulfilled', 'Canceled')
+        NOT NULL DEFAULT 'Pending',
+
+    FOREIGN KEY (UserID) REFERENCES Users(UserID)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+
+    FOREIGN KEY (ItemID) REFERENCES Items(ItemID)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+);
+
+CREATE TABLE AuditLog (
+    AuditID INT AUTO_INCREMENT PRIMARY KEY,
+    UserID INT,
+    TableName VARCHAR(50) NOT NULL,
+    RecordID INT NOT NULL,
+    ActionType ENUM('INSERT', 'UPDATE', 'DELETE') NOT NULL,
+    OldValue JSON,
+    NewValue JSON,
+    ActionDate DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (UserID) REFERENCES Users(UserID)
+        ON DELETE SET NULL ON UPDATE CASCADE
+);

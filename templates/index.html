@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Campus Lending System</title>
+</head>
+
+<body>
+
+    <h1>Campus Library and Equipment Lending System</h1>
+
+    <p>Welcome to the Campus Lending System.</p>
+
+    <h2>Database Connection</h2>
+
+    <button onclick="testConnection()">
+        Test Database Connection
+    </button>
+
+    <h3>Response</h3>
+
+    <pre id="output"></pre>
+
+    <script>
+        async function testConnection() {
+            const response = await fetch('/test-db');
+            const data = await response.json();
+
+            document.getElementById('output').textContent =
+                JSON.stringify(data, null, 2);
+        }
+    </script>
+
+</body>
+</html>

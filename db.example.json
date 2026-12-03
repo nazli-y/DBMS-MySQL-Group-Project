@@ -1,0 +1,8 @@
+{
+    "localhost": {
+        "host": "localhost",
+        "user": "root",
+        "password": "your_password",
+        "database": "campus_lending"
+    }
+}
