@@ -1,3 +1,180 @@
-from flask import Blueprint
+from flask import Blueprint, jsonify, request, render_template
+from db_connection import get_db_connection
 
 loans_bp = Blueprint("loans", __name__)
+
+
+# Open the loans page
+@loans_bp.route('/loans-page')
+def loans_page():
+    return render_template('loans.html')
+
+
+# GET all loans
+@loans_bp.route('/loans', methods=['GET'])
+def get_all_loans():
+    try:
+        cnx = get_db_connection()
+        cursor = cnx.cursor()
+        query = ("SELECT * FROM AllLoans "
+                 "ORDER BY CheckoutDate DESC")
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        return jsonify(rows), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Internal Server Error",
+                        "message": str(e)}), 500
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()
+
+
+# GET active loans
+@loans_bp.route('/loans/active', methods=['GET'])
+def get_active_loans():
+    try:
+        cnx = get_db_connection()
+        cursor = cnx.cursor()
+        query = ("SELECT * FROM ActiveLoans "
+                 "ORDER BY DueDate ASC")
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        return jsonify(rows), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Internal Server Error",
+                        "message": str(e)}), 500
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()
+
+
+# GET overdue loans
+@loans_bp.route('/loans/overdue', methods=['GET'])
+def get_overdue_loans():
+    try:
+        cnx = get_db_connection()
+        cursor = cnx.cursor()
+        query = ("SELECT * FROM OverdueLoans "
+                 "ORDER BY DueDate ASC")
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        return jsonify(rows), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Internal Server Error",
+                        "message": str(e)}), 500
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()
+
+
+# GET borrowing history
+@loans_bp.route('/loans/history', methods=['GET'])
+def get_borrowing_history():
+    try:
+        cnx = get_db_connection()
+        cursor = cnx.cursor()
+        query = ("SELECT * FROM BorrowingHistory "
+                 "ORDER BY ReturnDate DESC")
+        cursor.execute(query)
+        rows = cursor.fetchall()
+        return jsonify(rows), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Internal Server Error",
+                        "message": str(e)}), 500
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()
+
+
+# GET loans for one user
+@loans_bp.route('/loans/user/<int:id>', methods=['GET'])
+def get_user_loans(id):
+    try:
+        cnx = get_db_connection()
+
+        # Prepared statement to safely use the user ID
+        cursor = cnx.cursor(prepared=True)
+        query = ("SELECT * FROM AllLoans "
+                 "WHERE UserID = %s "
+                 "ORDER BY CheckoutDate DESC")
+        cursor.execute(query, (id,))
+        rows = cursor.fetchall()
+        return jsonify(rows), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Internal Server Error",
+                        "message": str(e)}), 500
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()
+
+
+# POST a new loan
+@loans_bp.route('/loans', methods=['POST'])
+def checkout_item():
+    try:
+        data = request.get_json()
+
+        # Check that information was provided
+        if not data:
+            return jsonify({"error": "No data provided"}), 400
+
+        # Get information sent by the client
+        user_id = int(data['UserID'])
+        item_id = int(data['ItemID'])
+        due_date = data['DueDate'].replace("T", " ")
+
+        # Basic validation
+        if user_id <= 0 or item_id <= 0:
+            return jsonify({"error": "Invalid User ID or Item ID"}), 400
+        cnx = get_db_connection()
+
+        # Prepared statement to safely use the input values
+        cursor = cnx.cursor(prepared=True)
+        query = "CALL CheckoutItem(%s, %s, %s)"
+        values = (user_id, item_id, due_date)
+        cursor.execute(query, values)
+        return jsonify({"message": "Item checked out successfully"}), 201
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Checkout failed",
+                        "message": str(e)}), 400
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()
+
+
+# PUT to return an item
+@loans_bp.route('/loans/<int:id>/return', methods=['PUT'])
+def return_item(id):
+    try:
+        cnx = get_db_connection()
+        cursor = cnx.cursor(prepared=True)
+        query = "CALL ReturnItem(%s)"
+        cursor.execute(query, (id,))
+        return jsonify({"message": "Item returned successfully"}), 200
+    except Exception as e:
+        print(f"Database error: {e}")
+        return jsonify({"error": "Return failed",
+                        "message": str(e)}), 400
+    finally:
+        if 'cursor' in locals():
+            cursor.close()
+        if 'cnx' in locals():
+            cnx.close()

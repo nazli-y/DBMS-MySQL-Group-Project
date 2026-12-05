@@ -1,0 +1,109 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Loans</title>
+</head>
+
+<body>
+
+    <h1>Loan Management</h1>
+
+    <a href="/">Back to Home</a>
+
+
+    <h3>GET all loans</h3>
+    <button onclick="send('GET', '/loans')">View All Loans</button>
+
+
+    <h3>GET active loans</h3>
+    <button onclick="send('GET', '/loans/active')">View Active Loans</button>
+
+
+    <h3>GET overdue loans</h3>
+    <button onclick="send('GET', '/loans/overdue')">View Overdue Loans</button>
+
+
+    <h3>GET borrowing history</h3>
+    <button onclick="send('GET', '/loans/history')">View Borrowing History</button>
+
+
+    <h3>GET loans for one user</h3>
+    <input id="searchUserID" placeholder="User ID">
+    <button onclick="searchUserLoans()">Search</button>
+
+
+    <h3>POST a new loan</h3>
+    <input id="userID" placeholder="User ID">
+    <input id="itemID" placeholder="Item ID">
+    <input id="dueDate" type="datetime-local">
+
+    <button onclick="checkoutItem()">Check Out Item</button>
+
+
+    <h3>PUT to return an item</h3>
+    <input id="loanID" placeholder="Loan ID">
+    <button onclick="returnItem()">Return Item</button>
+
+
+    <h3>Response</h3>
+    <pre id="output"></pre>
+
+
+    <script>
+
+        // Search for loans belonging to one user
+        function searchUserLoans() {
+            const id = document.getElementById('searchUserID').value;
+
+            send('GET', '/loans/user/' + encodeURIComponent(id));
+        }
+
+
+        // POST a new loan
+        function checkoutItem() {
+            send('POST', '/loans', {
+                UserID: document.getElementById('userID').value,
+                ItemID: document.getElementById('itemID').value,
+                DueDate: document.getElementById('dueDate').value
+            });
+        }
+
+
+        // PUT to return an item
+        function returnItem() {
+            const id = document.getElementById('loanID').value;
+
+            send('PUT', '/loans/' + encodeURIComponent(id) + '/return');
+        }
+
+
+        // Call an API route and display the response
+        async function send(method, url, data) {
+            const options = {
+                method: method,
+                headers: {'Content-Type': 'application/json'}
+            };
+
+            if (data) {
+                options.body = JSON.stringify(data);
+            }
+
+            try {
+                const response = await fetch(url, options);
+                const text = await response.text();
+
+                document.getElementById('output').textContent =
+                    method + ' ' + url + ' -> ' + response.status +
+                    '\n' + text;
+
+            } catch (error) {
+                document.getElementById('output').textContent =
+                    'Error: ' + error;
+            }
+        }
+
+    </script>
+
+</body>
+</html>
