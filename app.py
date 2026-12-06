@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask, render_template, jsonify
 from db_connection import get_db_connection
 
@@ -7,6 +9,7 @@ from routes.loans import loans_bp
 from routes.reservations import reservations_bp
 
 app = Flask(__name__)
+app.secret_key = os.environ["FLASK_SECRET_KEY"]
 
 # Register individual team members' routes
 app.register_blueprint(users_bp)
