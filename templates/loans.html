@@ -36,6 +36,7 @@
     <button onclick="searchUserLoans()">Search</button>
 
 
+    {% if session.get("Role") == "Admin" %}
     <h3>POST a new loan</h3>
     <input id="userID" placeholder="User ID">
     <input id="itemID" placeholder="Item ID">
@@ -47,6 +48,7 @@
     <h3>PUT to return an item</h3>
     <input id="loanID" placeholder="Loan ID">
     <button onclick="returnItem()">Return Item</button>
+    {% endif %}
 
 
     <h3>Response</h3>
@@ -85,7 +87,10 @@
         async function send(method, url, data) {
             const options = {
                 method: method,
-                headers: {'Content-Type': 'application/json'}
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-Token': {{ csrf_token | tojson }}
+                }
             };
 
             if (data) {

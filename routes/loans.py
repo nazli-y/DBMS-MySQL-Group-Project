@@ -1,7 +1,19 @@
-from flask import Blueprint, jsonify, request, render_template
+from hmac import compare_digest
+
+from flask import Blueprint, abort, jsonify, request, render_template, session
 from db_connection import get_db_connection
+from routes.users import admin_required
 
 loans_bp = Blueprint("loans", __name__)
+
+
+@loans_bp.before_request
+def check_csrf():
+    if request.method in ("POST", "PUT"):
+        expected = session.get("csrf_token", "")
+        token = request.headers.get("X-CSRF-Token", "")
+        if not expected or not compare_digest(expected, token):
+            abort(403)
 
 
 # Open the loans page
@@ -125,6 +137,7 @@ def get_user_loans(id):
 
 # POST a new loan
 @loans_bp.route('/loans', methods=['POST'])
+@admin_required
 def checkout_item():
     try:
         data = request.get_json()
@@ -145,6 +158,7 @@ def checkout_item():
 
         # Prepared statement to safely use the input values
         cursor = cnx.cursor(prepared=True)
+        cursor.execute("SET @audit_actor_user_id = %s", (session["UserID"],))
         query = "CALL CheckoutItem(%s, %s, %s)"
         values = (user_id, item_id, due_date)
         cursor.execute(query, values)
@@ -162,10 +176,12 @@ def checkout_item():
 
 # PUT to return an item
 @loans_bp.route('/loans/<int:id>/return', methods=['PUT'])
+@admin_required
 def return_item(id):
     try:
         cnx = get_db_connection()
         cursor = cnx.cursor(prepared=True)
+        cursor.execute("SET @audit_actor_user_id = %s", (session["UserID"],))
         query = "CALL ReturnItem(%s)"
         cursor.execute(query, (id,))
         return jsonify({"message": "Item returned successfully"}), 200

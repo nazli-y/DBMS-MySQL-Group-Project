@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ "Audit log" if audit_rows is defined else "Reservations" }} | Campus Lending</title>
+</head>
+<body>
+  <nav aria-label="Campus Lending">
+    <a href="/">Home</a>
+    <a href="{{ url_for('reservations.list_reservations') }}">Reservations</a>
+    {% if admin %}<a href="{{ url_for('reservations.view_audit') }}">Audit log</a>{% endif %}
+  </nav>
+  {% if audit_rows is defined %}
+  <h1>Audit log</h1>
+  <p>Most recent 100 changes.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Time</th><th>Actor ID</th><th>Record</th><th>Change</th><th>Before</th><th>After</th></tr></thead>
+      <tbody>
+      {% for row in audit_rows %}
+        <tr>
+          <td>{{ row.ActionDate }}</td><td>{{ row.UserID if row.UserID is not none else "Unknown" }}</td>
+          <td>{{ row.TableName }} #{{ row.RecordID }}</td><td>{{ row.ActionType }}</td>
+          <td><code>{{ row.OldValue if row.OldValue is not none else "None" }}</code></td>
+          <td><code>{{ row.NewValue if row.NewValue is not none else "None" }}</code></td>
+        </tr>
+      {% else %}<tr><td colspan="6">There are no audit entries yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <h1>{{ "All reservations" if admin else "My reservations" }}</h1>
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p role="status" class="{{ category }}">{{ message }}</p>
+  {% endfor %}
+  {% if not admin and items %}
+  <form method="post" action="{{ url_for('reservations.create_reservation') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label for="item-id">Item</label>
+    <select id="item-id" name="ItemID" required>
+      <option value="">Choose an item</option>
+      {% for item in items %}
+      <option value="{{ item.ItemID }}">{{ item.ItemName }} ({{ item.Category }}, #{{ item.ItemID }})</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Reserve item</button>
+  </form>
+  {% endif %}
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Reservation</th>{% if admin %}<th>Borrower ID</th>{% endif %}<th>Item</th><th>Requested</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for row in reservations %}
+        <tr>
+          <td>#{{ row.ReservationID }}</td>{% if admin %}<td>{{ row.UserID }}</td>{% endif %}
+          <td>{{ row.ItemName }} #{{ row.ItemID }}</td><td>{{ row.ReservationDate }}</td><td>{{ row.Status }}</td>
+          <td>{% if row.Status == "Pending" %}
+            <form method="post" action="{{ url_for('reservations.cancel_reservation', reservation_id=row.ReservationID) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit">Cancel</button>
+            </form>
+          {% endif %}</td>
+        </tr>
+      {% else %}<tr><td colspan="{{ 6 if admin else 5 }}">There are no reservations yet.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</body>
+</html>

@@ -156,11 +156,10 @@ CREATE PROCEDURE CheckoutItem(
 )
 
 BEGIN
-    DECLARE item_count INT;
+    DECLARE item_active BOOLEAN DEFAULT NULL;
     DECLARE user_count INT;
     DECLARE active_loan_count INT;
     DECLARE first_reservation INT;
-    DECLARE user_reservation INT;
 
     -- if an error happens, cancel transaction
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -171,13 +170,12 @@ BEGIN
 
     START TRANSACTION;
 
-    -- check that item exists and is active
-    SELECT COUNT(*) INTO item_count
+    SELECT IsActive INTO item_active
     FROM Items
     WHERE ItemID = p_ItemID
-    AND IsActive = TRUE;
+    FOR UPDATE;
 
-    IF item_count = 0 THEN
+    IF item_active IS NULL OR item_active = FALSE THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Item does not exist or is inactive';
     END IF;
@@ -210,23 +208,18 @@ BEGIN
         SET MESSAGE_TEXT = 'Item is already checked out';
     END IF;
 
-    -- find first pending reservation for this item
-    SELECT MIN(ReservationID) INTO first_reservation
-    FROM Reservations
-    WHERE ItemID = p_ItemID
-    AND Status = 'Pending';
+    SET first_reservation = (
+        SELECT ReservationID
+        FROM Reservations
+        WHERE ItemID = p_ItemID AND Status = 'Pending'
+        ORDER BY ReservationDate, ReservationID
+        LIMIT 1
+    );
 
-    -- find the user's pending reservation for this item
-    SELECT MIN(ReservationID) INTO user_reservation
-    FROM Reservations
-    WHERE ItemID = p_ItemID
-    AND UserID = p_UserID
-    AND Status = 'Pending';
-
-    -- don't allow another user to skip the reservation queue
-    IF first_reservation IS NOT NULL
-       AND (user_reservation IS NULL
-       OR user_reservation <> first_reservation) THEN
+    IF first_reservation IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM Reservations
+        WHERE ReservationID = first_reservation AND UserID = p_UserID
+    ) THEN
         SIGNAL SQLSTATE '45000'
         SET MESSAGE_TEXT = 'Another borrower has the first reservation';
     END IF;
@@ -235,11 +228,10 @@ BEGIN
     INSERT INTO Loans (UserID, ItemID, DueDate)
     VALUES (p_UserID, p_ItemID, p_DueDate);
 
-    -- mark user's reservation as fulfilled
-    IF user_reservation IS NOT NULL THEN
+    IF first_reservation IS NOT NULL THEN
         UPDATE Reservations
         SET Status = 'Fulfilled'
-        WHERE ReservationID = user_reservation;
+        WHERE ReservationID = first_reservation;
     END IF;
 
     COMMIT;
