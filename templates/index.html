@@ -8,9 +8,36 @@
 
     <h1>Campus Library and Equipment Lending System</h1>
     
-    <p>Welcome to the Campus Lending System.</p>
+{% if session.get("UserID") %}
+
+    <p>Welcome, {{ session.get("FirstName") }}!</p>
+
+    <p>Role: {{ session.get("Role") }}</p>
+
+    <form method="POST" action="/logout">
+
+        <input type="hidden"
+               name="csrf_token"
+               value="{{ csrf_token }}">
+
+        <button type="submit">Logout</button>
+
+    </form>
+
+    {% if session.get("Role") == "Admin" %}
 
     <a href="/users-page">Users</a>
+
+    {% endif %}
+
+{% else %}
+
+    <p>Welcome to the Campus Lending System.</p>
+
+    <a href="/login">Login</a>
+
+{% endif %}
+
     <a href="/items-page">Inventory</a>
     <a href="/loans-page">Loan Management</a>
     <a href="/reservations-page">Reservations</a>
