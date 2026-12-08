@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Items</title>
+    <style>
+        body { margin: 2rem; }
+        table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+        th, td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+        th { background: #f2f2f2; }
+        form.inline { display: inline; }
+        .msg { margin: 1rem 0; padding: 8px; display: none; }
+        .msg.ok { display: block; background: #e6f4ea; }
+        .msg.err { display: block; background: #fdecea; }
+        fieldset { margin-top: 1rem; }
+        label { display: block; margin: 4px 0; }
+    </style>
+</head>
+<body>
+    {% set isAdmin = session.get("Role") == "Admin" %}
+    <h1>Item Catalog</h1>
+
+    <a href="/">Back to Home</a>
+    <a href="/items-page">Inventory</a>
+    <a href="/loans-page">Loan Management</a>
+    <a href="/reservations-page">Reservations</a>
+
+    <div id="message" class="msg"></div>
+
+    <!-- Search / filter -->
+    <div>
+        <input id="search" placeholder="Search name or description">
+        <select id="categoryFilter"><option value="">All categories</option></select>
+        <label style="display:inline"><input type="checkbox" id="showInactive"> Show inactive</label>
+        <button onclick="loadItems()">Search</button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th><th>Name</th><th>Category</th><th>Description</th>
+                <th>Condition</th><th>Availability</th><th>Reservations</th>
+                {% if isAdmin %}<th>Actions</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody id="itemsBody"></tbody>
+    </table>
+
+    {% if isAdmin %}
+    <!-- Add / edit form (admin only; server also checks permissions) -->
+    <fieldset>
+        <legend id="formTitle">Add Item</legend>
+        <input type="hidden" id="editId">
+        <label>Name <input id="ItemName" maxlength="100" required></label>
+        <label>Category <input id="Category" maxlength="50" required list="categoryList"></label>
+        <datalist id="categoryList"></datalist>
+        <label>Description <input id="Description" maxlength="255"></label>
+        <label>Condition
+            <select id="ItemCondition">
+                <option>Excellent</option><option selected>Good</option>
+                <option>Fair</option><option>Poor</option>
+            </select>
+        </label>
+        <button onclick="saveItem()">Save</button>
+        <button onclick="resetForm()">Cancel</button>
+    </fieldset>
+    {% endif %}
+
+<script>
+const csrfToken = {{ csrf_token | tojson }};
+const isAdmin = {{ isAdmin | tojson }};
+let currentItems = [];
+
+function showMessage(text, ok) {
+    const box = document.getElementById("message");
+    box.textContent = text;
+    box.className = "msg " + (ok ? "ok" : "err");
+}
+
+// escape text before putting it in the table
+function esc(value) {
+    const div = document.createElement("div");
+    div.textContent = value ?? "";
+    return div.innerHTML;
+}
+
+async function sendJson(url, method, body) {
+    const res = await fetch(url, {
+        method: method,
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": csrfToken
+        },
+        body: body ? JSON.stringify(body) : null
+    });
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+        if (res.status === 403) throw new Error("Not allowed (are you logged in as an admin?)");
+        throw new Error(data.message || data.error || "Request failed");
+    }
+    return data;
+}
+
+async function loadCategories() {
+    const res = await fetch("/items/categories");
+    const cats = await res.json();
+    const filter = document.getElementById("categoryFilter");
+    const list = document.getElementById("categoryList");
+    filter.innerHTML = '<option value="">All categories</option>';
+    list.innerHTML = "";
+    cats.forEach(c => {
+        filter.innerHTML += `<option>${esc(c)}</option>`;
+        if (list) list.innerHTML += `<option value="${esc(c)}">`;
+    });
+}
+
+async function loadItems() {
+    const params = new URLSearchParams();
+    const q = document.getElementById("search").value.trim();
+    const cat = document.getElementById("categoryFilter").value;
+    if (q) params.set("q", q);
+    if (cat) params.set("category", cat);
+    if (document.getElementById("showInactive").checked) params.set("include_inactive", "1");
+
+    const res = await fetch("/items?" + params.toString());
+    currentItems = await res.json();
+    if (!res.ok) { showMessage(currentItems.message || "Could not load items", false); return; }
+
+    const body = document.getElementById("itemsBody");
+    body.innerHTML = "";
+    currentItems.forEach(item => {
+        const toggle = item.IsActive
+            ? `<button onclick="setActive(${item.ItemID}, false)">Deactivate</button>`
+            : `<button onclick="setActive(${item.ItemID}, true)">Reactivate</button>`;
+        body.innerHTML += `
+            <tr>
+                <td>${item.ItemID}</td>
+                <td>${esc(item.ItemName)}</td>
+                <td>${esc(item.Category)}</td>
+                <td>${esc(item.Description)}</td>
+                <td>${esc(item.ItemCondition)}</td>
+                <td>${esc(item.Availability)}</td>
+                <td>${item.PendingReservations}</td>
+                ${isAdmin ? `<td>
+                    <button onclick="editItem(${item.ItemID})">Edit</button>
+                    ${toggle}
+                </td>` : ""}
+            </tr>`;
+    });
+    if (currentItems.length === 0) {
+        body.innerHTML = `<tr><td colspan="${isAdmin ? 8 : 7}">No items found</td></tr>`;
+    }
+}
+
+function editItem(id) {
+    const item = currentItems.find(i => i.ItemID === id);
+    if (!item) return;
+    document.getElementById("formTitle").textContent = "Edit Item #" + id;
+    document.getElementById("editId").value = id;
+    document.getElementById("ItemName").value = item.ItemName;
+    document.getElementById("Category").value = item.Category;
+    document.getElementById("Description").value = item.Description || "";
+    document.getElementById("ItemCondition").value = item.ItemCondition;
+}
+
+function resetForm() {
+    document.getElementById("formTitle").textContent = "Add Item";
+    ["editId", "ItemName", "Category", "Description"].forEach(f =>
+        document.getElementById(f).value = "");
+    document.getElementById("ItemCondition").value = "Good";
+}
+
+async function saveItem() {
+    const id = document.getElementById("editId").value;
+    const body = {
+        ItemName: document.getElementById("ItemName").value,
+        Category: document.getElementById("Category").value,
+        Description: document.getElementById("Description").value,
+        ItemCondition: document.getElementById("ItemCondition").value
+    };
+    try {
+        const data = id
+            ? await sendJson(`/items/${id}`, "PUT", body)
+            : await sendJson("/items", "POST", body);
+        showMessage(data.message, true);
+        resetForm();
+        await loadCategories();
+        await loadItems();
+    } catch (e) {
+        showMessage(e.message, false);
+    }
+}
+
+async function setActive(id, active) {
+    const action = active ? "activate" : "deactivate";
+    try {
+        const data = await sendJson(`/items/${id}/${action}`, "PUT");
+        showMessage(data.message, true);
+        await loadItems();
+    } catch (e) {
+        showMessage(e.message, false);
+    }
+}
+
+loadCategories();
+loadItems();
+</script>
+</body>
+</html>
