@@ -16,7 +16,7 @@ CREATE VIEW AllLoans AS
 SELECT
     l.LoanID,
     l.UserID,
-    CONCAT(u.FirstName, '', u.LastName) AS BorrowerName,
+    CONCAT(u.FirstName, ' ', u.LastName) AS BorrowerName,
     l.ItemID,
     i.ItemName,
     i.Category,

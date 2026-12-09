@@ -6,6 +6,10 @@ from routes.users import admin_required
 
 loans_bp = Blueprint("loans", __name__)
 
+@loans_bp.before_request
+def check_login():
+    if not session.get("UserID"):
+        return jsonify({"error": "Login required"}), 401
 
 @loans_bp.before_request
 def check_csrf():
@@ -28,9 +32,16 @@ def get_all_loans():
     try:
         cnx = get_db_connection()
         cursor = cnx.cursor()
-        query = ("SELECT * FROM AllLoans "
-                 "ORDER BY CheckoutDate DESC")
-        cursor.execute(query)
+        if session.get("Role") == "Admin":
+            cursor.execute(
+                "SELECT * FROM AllLoans ORDER BY CheckoutDate DESC"
+            )
+        else:
+            cursor.execute(
+                "SELECT * FROM AllLoans WHERE UserID = %s "
+                "ORDER BY CheckoutDate DESC",
+                (session["UserID"],)
+            )
         rows = cursor.fetchall()
         return jsonify(rows), 200
     except Exception as e:
@@ -50,9 +61,16 @@ def get_active_loans():
     try:
         cnx = get_db_connection()
         cursor = cnx.cursor()
-        query = ("SELECT * FROM ActiveLoans "
-                 "ORDER BY DueDate ASC")
-        cursor.execute(query)
+        if session.get("Role") == "Admin":
+            cursor.execute(
+                "SELECT * FROM ActiveLoans ORDER BY DueDate ASC"
+            )
+        else:
+            cursor.execute(
+                "SELECT * FROM ActiveLoans WHERE UserID = %s "
+                "ORDER BY DueDate ASC",
+                (session["UserID"],)
+            )
         rows = cursor.fetchall()
         return jsonify(rows), 200
     except Exception as e:
@@ -72,9 +90,16 @@ def get_overdue_loans():
     try:
         cnx = get_db_connection()
         cursor = cnx.cursor()
-        query = ("SELECT * FROM OverdueLoans "
-                 "ORDER BY DueDate ASC")
-        cursor.execute(query)
+        if session.get("Role") == "Admin":
+            cursor.execute(
+                "SELECT * FROM OverdueLoans ORDER BY DueDate ASC"
+            )
+        else:
+            cursor.execute(
+                "SELECT * FROM OverdueLoans WHERE UserID = %s "
+                "ORDER BY DueDate ASC",
+                (session["UserID"],)
+            )
         rows = cursor.fetchall()
         return jsonify(rows), 200
     except Exception as e:
@@ -94,9 +119,16 @@ def get_borrowing_history():
     try:
         cnx = get_db_connection()
         cursor = cnx.cursor()
-        query = ("SELECT * FROM BorrowingHistory "
-                 "ORDER BY ReturnDate DESC")
-        cursor.execute(query)
+        if session.get("Role") == "Admin":
+            cursor.execute(
+                "SELECT * FROM BorrowingHistory ORDER BY ReturnDate DESC"
+            )
+        else:
+            cursor.execute(
+                "SELECT * FROM BorrowingHistory WHERE UserID = %s "
+                "ORDER BY ReturnDate DESC",
+                (session["UserID"],)
+            )
         rows = cursor.fetchall()
         return jsonify(rows), 200
     except Exception as e:
@@ -113,6 +145,9 @@ def get_borrowing_history():
 # GET loans for one user
 @loans_bp.route('/loans/user/<int:id>', methods=['GET'])
 def get_user_loans(id):
+    if session.get("Role") != "Admin":
+        if id != session.get("UserID"):
+            return jsonify({"error": "Access denied"}), 403
     try:
         cnx = get_db_connection()
 
