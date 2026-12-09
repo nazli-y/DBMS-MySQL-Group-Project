@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="csrf-token" content="{{ csrf_token }}">
+    <meta name="is-admin" content="{{ 'true' if session.get('Role') == 'Admin' else 'false' }}">
     <title>Items</title>
     <style>
         body { margin: 2rem; }
@@ -67,8 +69,8 @@
     {% endif %}
 
 <script>
-const csrfToken = {{ csrf_token | tojson }};
-const isAdmin = {{ isAdmin | tojson }};
+const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
+const isAdmin = document.querySelector('meta[name="is-admin"]').content === "true";
 let currentItems = [];
 
 function showMessage(text, ok) {
@@ -107,11 +109,24 @@ async function loadCategories() {
     const cats = await res.json();
     const filter = document.getElementById("categoryFilter");
     const list = document.getElementById("categoryList");
+
     filter.innerHTML = '<option value="">All categories</option>';
-    list.innerHTML = "";
+
+    if (list) {
+        list.innerHTML = "";
+    }
+
     cats.forEach(c => {
-        filter.innerHTML += `<option>${esc(c)}</option>`;
-        if (list) list.innerHTML += `<option value="${esc(c)}">`;
+        const option = document.createElement("option");
+        option.value = c;
+        option.textContent = c;
+        filter.appendChild(option);
+
+        if (list) {
+            const listOption = document.createElement("option");
+            listOption.value = c;
+            list.appendChild(listOption);
+        }
     });
 }
 
